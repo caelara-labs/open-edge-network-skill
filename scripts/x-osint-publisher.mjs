@@ -5,6 +5,7 @@
 //   node scripts/x-osint-publisher.mjs --dry-run --target example.com   sample data, nothing fetched or posted
 //   node scripts/x-osint-publisher.mjs --preview --target example.com   real observation (uses one call), not posted
 //   node scripts/x-osint-publisher.mjs --live --target example.com      real observation, verified, then posted
+//   Add --routine-only to post only routine results (same page everywhere, no change); anything else is held.
 //
 // Key: CAELARA_KEY or ~/.caelaralabs/credentials.json (scripts/setup.mjs). Posting needs X user-context credentials in
 // X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_TOKEN_SECRET. No key or credential is ever printed.
@@ -29,6 +30,14 @@ const MODE = ['--dry-run', '--preview', '--live'].filter((m) => argv.includes(m)
 const say = (s = '') => console.log(s);
 function fail(s) { console.error(`x-osint-publisher: ${s}`); process.exit(1); }
 const code = (d) => (typeof d?.error === 'string' && /^[A-Za-z_]{1,48}$/.test(d.error) ? d.error : 'unknown');
+// One machine-readable line for schedulers (no keys or credentials in it). Exit 0 posted or previewed, 3 held for
+// review, 4 skipped, 1 error.
+const EXIT = { posted: 0, preview: 0, held: 3, skipped: 4, error: 1 };
+function result(status, extra = {}) {
+  console.log('RESULT ' + JSON.stringify({ status, target, ...extra }));
+  process.exit(EXIT[status] ?? 1);
+}
+const ROUTINE_ONLY = argv.includes('--routine-only');
 
 if (MODE.length !== 1) fail('choose exactly one of --dry-run, --preview or --live, with --target <domain>.');
 const target = String(opt('--target') ?? '').trim().toLowerCase();
@@ -77,9 +86,10 @@ async function observe(key) {
   });
   let body = {};
   try { body = await res.json(); } catch { /* non-JSON answer */ }
-  if (!res.ok) fail(`observation refused (HTTP ${res.status}, ${code(body)}).`);
+  if (!res.ok) result('skipped', { reason: 'observation_refused', http: res.status, error: code(body) });
   const h = (n) => res.headers.get(n);
   return {
+    http: res.status,
     body,
     receiptHash: h('X-OEN-Receipt-Hash'),
     merkleRoot: h('X-OEN-Merkle-Root'),
@@ -125,7 +135,7 @@ async function postToX(text) {
     signal: AbortSignal.timeout(20000),
   });
   const d = await res.json().catch(() => ({}));
-  if (!res.ok || !d?.data?.id) fail(`X refused the post (HTTP ${res.status}).`);
+  if (!res.ok || !d?.data?.id) result('error', { reason: 'x_refused', x_http: res.status });
   return d.data.id;
 }
 
@@ -147,14 +157,15 @@ async function main() {
     link = EDGE;
   } else {
     const key = caelaraKey();
-    if (!key) fail('no key found: set CAELARA_KEY or run node scripts/setup.mjs first.');
+    if (!key) result('error', { reason: 'no_key' });
     o = await observe(key);
-    if (o.body.partial) fail('the observation was partial (a location or source did not answer). Nothing is posted; try again later.');
+    const ids = { http: o.http, receipt_hash: o.receiptHash, merkle_root: o.merkleRoot };
+    if (o.body.partial) result('skipped', { reason: 'partial_observation_not_charged', ...ids });
     const v = verifyJws(o.receipt, await loadJwks(), { leaves: o.body?.chain?.leaves });
     verified = v.valid;
     for (const c of v.checks) say(`  ${c.ok ? 'ok  ' : 'FAIL'}  ${c.name}`);
-    if (!v.valid) fail('the receipt did not verify. Nothing is posted.');
-    if (v.claims?.merkle_root !== o.merkleRoot) fail('the signed record does not match the X-OEN-Merkle-Root header. Nothing is posted.');
+    if (!v.valid) result('skipped', { reason: 'receipt_not_verified', ...ids });
+    if (v.claims?.merkle_root !== o.merkleRoot) result('skipped', { reason: 'root_header_mismatch', ...ids });
     link = await checkLink(o);
   }
   const obs = { ...o.body, mutated: o.mutated };
@@ -168,10 +179,15 @@ async function main() {
   say(post.text);
   say('----------------');
   say(`  Length as X counts it: ${post.weight}/${MAX_POST}`);
-  if (post.weight > MAX_POST) fail('the post is too long for X.');
-  if (mode !== '--live') return;
+  const ids = { http: o.http ?? null, receipt_hash: o.receiptHash, merkle_root: o.merkleRoot, length: post.weight };
+  if (post.weight > MAX_POST) result('skipped', { reason: 'too_long', ...ids });
+  // Anything other than a routine result about someone else's site waits for a person to review it.
+  const routine = (obs.consensus?.cloaking ?? 'none') === 'none' && !obs.mutated;
+  if (mode !== '--live') result('preview', { routine, ...ids });
+  if (ROUTINE_ONLY && !routine) result('held', { reason: 'needs_review', cloaking: obs.consensus?.cloaking ?? null, mutated: !!obs.mutated, ...ids });
   const id = await postToX(post.text);
   say(`Posted: https://x.com/i/web/status/${id}`);
+  result('posted', { url: `https://x.com/i/web/status/${id}`, ...ids });
 }
 
-main().catch(() => fail('stopped unexpectedly.'));
+main().catch(() => result('error', { reason: 'stopped_unexpectedly' }));

@@ -57,7 +57,19 @@ function readStoredKey() {
   }
 }
 
+// A credentials file this setup did not write (another layout, or unreadable) is never replaced.
+function foreignCredentials() {
+  if (!existsSync(CRED_FILE)) return false;
+  try {
+    const c = JSON.parse(readFileSync(CRED_FILE, 'utf8'));
+    return !(c && c.version === 1 && typeof c.key === 'string');
+  } catch {
+    return true;
+  }
+}
+
 function storeKey(key, source, expiresAt) {
+  if (foreignCredentials()) fail(`${CRED_FILE} already holds credentials in another layout; setup leaves it untouched. Set CAELARA_API_KEY for the MCP server instead.`);
   mkdirSync(dirname(CRED_FILE), { recursive: true, mode: 0o700 });
   try { chmodSync(dirname(CRED_FILE), 0o700); } catch { /* not supported on this file system */ }
   const rec = { version: 1, key, source, created: new Date().toISOString(), expires_at: expiresAt || null };
@@ -139,13 +151,16 @@ async function main() {
 
   say(`Open Edge Network setup${DRY ? ' (dry run: nothing is requested or written)' : ''}`);
   say(`  Key file: ${CRED_FILE}`);
-
   // 1. Key: reuse a stored one, else take CAELARA_KEY, else request a trial key.
+  const foreign = foreignCredentials();
   const stored = readStoredKey();
   const envKey = process.env.CAELARA_KEY;
   if (envKey && !KEY_RE.test(envKey)) fail('CAELARA_KEY does not look like a Caelara key (ck_trial_, ck_edge_, ck_pass_ or ck_live_).');
 
-  if (stored && !(envKey && envKey !== stored.key)) {
+  if (foreign) {
+    say('  Key: the key file already holds credentials in another layout. It is left untouched and no key is requested;');
+    say('       set CAELARA_API_KEY in the MCP server entry instead.');
+  } else if (stored && !(envKey && envKey !== stored.key)) {
     say('  Key: a stored key is ready; it is reused and no new key is requested.');
   } else if (envKey) {
     say('  Key: CAELARA_KEY is set; it will be stored in the key file.');

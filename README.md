@@ -58,6 +58,9 @@ https://edge.caelaralabs.com/.well-known/jwks.json. No page content is kept.
 | `scripts/verify.mjs` | Zero-dependency offline verifier for receipts, header receipts and Execution Passports (`--self-test` included) |
 | `examples/clearinghouse-loop.mjs` | Reference loop: delegate a capped sub-key, run work, verify the receipt offline |
 | `scripts/x-osint-publisher.mjs` | Turns one verified multi-vantage observation into a plain-language post (`--dry-run`, `--preview`, `--live`) |
+| `scripts/run-x-osint-slot.mjs` | One scheduled proof-ledger slot: target rotation, a rolling limit of 8 posts a day at least 2.5 hours apart, and a hold for review on anything other than a routine result |
+| `scripts/x-osint-targets.json` | Public domains in the rotation |
+| `scripts/launch-x-osint-8x.cmd` | Windows Task Scheduler launcher; status lines only go to `~/.caelaralabs/x-osint.log` |
 | `glama.json` | Glama listing metadata |
 | `registry/server.json` | MCP Registry entry for `com.caelaralabs/mcp` (npm stdio and Streamable HTTP) |
 | `registry/smithery.yaml` | Smithery listing: start command and connection settings |
@@ -72,6 +75,16 @@ node scripts/verify.mjs --passport passport.json --jwks-file jwks.json
 
 Download https://edge.caelaralabs.com/.well-known/jwks.json once and pass `--jwks-file` to verify with no
 network at all.
+
+## Proof-ledger schedule
+
+```bash
+node scripts/run-x-osint-slot.mjs --dry-run   # rotation, guard simulation and a post preview; nothing sent
+```
+
+Credentials live in `~/.caelaralabs/x-osint.env` (owner-only, outside the repository): `CAELARA_KEY`, `X_API_KEY`,
+`X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET`. A slot posts only a complete observation whose receipt
+verifies offline; a page that differs by visitor, or a change since the last check, is held for a person to review.
 
 ## Keys and privacy
 

@@ -1,0 +1,21 @@
+{
+  "description": "Public domains for the proof-ledger rotation: infrastructure, developer platforms and open registries. Each slot observes the next target that was never checked, else the one checked longest ago.",
+  "targets": [
+    "github.com",
+    "cloudflare.com",
+    "modelcontextprotocol.io",
+    "npmjs.com",
+    "openclaw.ai",
+    "clawhub.ai",
+    "stripe.com",
+    "vercel.com",
+    "anthropic.com",
+    "openai.com",
+    "huggingface.co",
+    "pypi.org",
+    "docker.com",
+    "gitlab.com",
+    "mozilla.org",
+    "python.org"
+  ]
+}
