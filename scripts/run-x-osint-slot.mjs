@@ -173,7 +173,7 @@ async function main() {
     }
     const target = pick(targets, state.checked);
     const { res } = runPublisher(mode, target, env);
-    logLine({ slot: mode.slice(2), target, status: res.status, reason: res.reason, http: res.http, x_http: res.x_http, receipt_hash: res.receipt_hash, url: res.url });
+    logLine({ slot: mode.slice(2), target, status: res.status, reason: res.reason, failures: Array.isArray(res.failures) ? res.failures.join(',') : undefined, http: res.http, x_http: res.x_http, receipt_hash: res.receipt_hash, url: res.url });
     if (mode === '--live') {
       if (res.receipt_hash || res.http) state.checked[target] = new Date().toISOString();
       if (res.status === 'posted') state.posts.push({ ts: new Date().toISOString(), target, url: res.url, receipt_hash: res.receipt_hash });

@@ -1,0 +1,60 @@
+# Open Edge Network proof-ledger: one slot every 3 hours (8 a day), in the cloud.
+# Off until the repository variable X_OSINT_ENABLED is set to 'true'. Needs the repository secrets CAELARA_KEY,
+# X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN and X_ACCESS_TOKEN_SECRET; with any missing, a slot logs which names are
+# empty and posts nothing. The rotation and rate-guard state is carried between runs in the Actions cache, so the
+# limit of 8 posts in any 24 hours, at least 2.5 hours apart, holds across runs. Only status lines are printed.
+name: proof-ledger 8x
+
+on:
+  schedule:
+    - cron: '15 */3 * * *' # 00:15, 03:15 ... 21:15 UTC
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run (nothing fetched or posted), preview (one observation, nothing posted) or live'
+        type: choice
+        options: [dry-run, preview, live]
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: x-osint-8x
+  cancel-in-progress: false
+
+jobs:
+  slot:
+    if: vars.X_OSINT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Restore slot state
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.caelaralabs/x-osint-state.json
+          key: x-osint-state-${{ github.run_id }}
+          restore-keys: x-osint-state-
+      - name: Run slot
+        env:
+          CAELARA_KEY: ${{ secrets.CAELARA_KEY }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
+          MODE: ${{ github.event_name == 'schedule' && 'live' || inputs.mode }}
+        run: node scripts/run-x-osint-slot.mjs "--$MODE"
+      - name: Check slot state
+        id: state
+        if: always()
+        run: if [ -f ~/.caelaralabs/x-osint-state.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Save slot state
+        if: always() && steps.state.outputs.present == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.caelaralabs/x-osint-state.json
+          key: x-osint-state-${{ github.run_id }}-${{ github.run_attempt }}

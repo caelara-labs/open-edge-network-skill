@@ -38,6 +38,8 @@ function result(status, extra = {}) {
   process.exit(EXIT[status] ?? 1);
 }
 const ROUTINE_ONLY = argv.includes('--routine-only');
+// What the API reports as not answering on a partial observation (vantage, dns, asn or ct), safe to log.
+const failuresOf = (b) => (Array.isArray(b?.failures) ? b.failures.filter((f) => typeof f === 'string' && /^[a-z0-9:_-]{1,64}$/i.test(f)).slice(0, 12) : []);
 
 if (MODE.length !== 1) fail('choose exactly one of --dry-run, --preview or --live, with --target <domain>.');
 const target = String(opt('--target') ?? '').trim().toLowerCase();
@@ -160,7 +162,7 @@ async function main() {
     if (!key) result('error', { reason: 'no_key' });
     o = await observe(key);
     const ids = { http: o.http, receipt_hash: o.receiptHash, merkle_root: o.merkleRoot };
-    if (o.body.partial) result('skipped', { reason: 'partial_observation_not_charged', ...ids });
+    if (o.body.partial) result('skipped', { reason: 'partial_observation_not_charged', failures: failuresOf(o.body), ...ids });
     const v = verifyJws(o.receipt, await loadJwks(), { leaves: o.body?.chain?.leaves });
     verified = v.valid;
     for (const c of v.checks) say(`  ${c.ok ? 'ok  ' : 'FAIL'}  ${c.name}`);
