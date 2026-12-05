@@ -1,7 +1,7 @@
 ---
 name: open-edge-network
-description: Guardrails for OpenClaw agents from Open Edge Network by Caelara Labs. Hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, live multi-vantage OSINT with certificate intelligence, and offline-verifiable Ed25519 receipts.
-version: 1.0.0
+description: Open Edge Network by Caelara Labs, the verifiable machine clearinghouse and trust protocol, for OpenClaw agents. Execution Passports and offline-verifiable receipts, hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, live multi-vantage OSINT with certificate intelligence, and offline-verifiable Ed25519 receipts.
+version: 1.0.1
 homepage: https://edge.caelaralabs.com
 metadata:
   openclaw:
@@ -23,11 +23,19 @@ metadata:
         description: Set to 1 in the MCP server entry by scripts/setup.mjs so the local server never requests a key on its own.
 ---
 
-# Open Edge Network
+# Open Edge Network: the verifiable machine clearinghouse and trust protocol
 
-Open Edge Network is the non-custodial edge operating layer and verifiable machine clearinghouse of
-[Caelara Labs](https://caelaralabs.com): software that decides, never custody. It checks an action
-before it runs and signs what it decided. It never holds your funds, your keys or your request text.
+Open Edge Network, by [Caelara Labs](https://caelaralabs.com) (software that decides, never custody), clears
+machine-to-machine work: it checks an action before it runs, signs what it decided, and lets anyone prove it
+later without trusting the network. It never holds your funds, your keys or your request text.
+
+- **Execution Passports**: one signed record per run, with every step's verdict and input and output digests, chained.
+- **Offline Ed25519 and Merkle verification**: every receipt checks against published keys with `scripts/verify.mjs`, no account needed.
+- **Multi-vantage OSINT temporal chains**: what a domain serves, seen from several places, sealed into a per-target chain.
+- **Delegated sub-key spend caps**: each job runs on its own capped, expiring key.
+- **Zero-signup HTTP 402 settlement**: a call without credit answers a standard HTTP 402 with its terms instead of running.
+
+Install: `npx skills add caelara-labs/open-edge-network-skill`
 
 Use this skill when an OpenClaw agent runs unattended (cron heartbeats, long loops, sub-agents), reads
 pages or skills you do not control, runs untrusted code, needs to know what a domain really serves before trusting it, or is about to take an
@@ -131,7 +139,9 @@ Passes and receipts are Ed25519 compact JWS in the `oen-receipt/1` format. They 
 not request text.
 
 - Keys: `https://edge.caelaralabs.com/.well-known/jwks.json` publishes every signing key. Match the receipt's `kid`; cache the key set so verification works offline.
-- Verify offline with any JOSE library against those keys, or online with `receipts__verify`:
+- Verify offline with `node scripts/verify.mjs --receipt <jws>` (add `--jwks-file` to use a saved key set), any JOSE library, or online with `receipts__verify`. `--passport <file>` checks an Execution Passport: its digest, every chain link and its signature.
+- Header receipts on machine documents (`X-OEN-Merkle-Root`, `X-OEN-Signature`, `X-OEN-Key-Id`) check with `--root`, `--signature`, `--kid` and the six leaves of the `oen-receipt/1` spec.
+- Online check:
 
 ```bash
 curl -s -X POST https://api.caelaralabs.com/v1/receipts/verify \

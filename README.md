@@ -1,12 +1,23 @@
-# Open Edge Network skill for OpenClaw
+# Open Edge Network: the verifiable machine clearinghouse and trust protocol
 
-Guardrails for OpenClaw agents that run on their own: hard spend caps for cron jobs and sub-agents,
-a pre-execution firewall for pages and skills you did not write, a deterministic JavaScript sandbox,
-human approval before high-impact actions, live multi-vantage OSINT with certificate intelligence, and
-receipts anyone can verify offline.
+```bash
+npx skills add caelara-labs/open-edge-network-skill
+```
 
-Open Edge Network is the non-custodial edge operating layer and verifiable machine clearinghouse
-of Caelara Labs. It decides and signs; it never holds funds, keys or request text.
+Open Edge Network, by Caelara Labs (software that decides, never custody), clears machine-to-machine work.
+It checks an action before it runs, signs what it decided, and lets anyone prove it later, offline, without
+trusting the network. It never holds funds, keys or request text.
+
+| | |
+|---|---|
+| **Execution Passports** | One signed record per run: every step's verdict and input and output digests, chained |
+| **Offline Ed25519 and Merkle verification** | `node scripts/verify.mjs` checks receipts and passports against published keys, no account needed |
+| **Multi-vantage OSINT temporal chains** | What a domain serves, seen from several places, sealed into a per-target chain |
+| **Delegated sub-key spend caps** | Each job runs on its own capped, expiring key |
+| **Zero-signup HTTP 402 settlement** | A call without credit answers a standard HTTP 402 with its terms instead of running |
+
+Also in the skill: a pre-execution firewall, a deterministic JavaScript sandbox and human approval before
+high-impact actions.
 
 ## Quickstart
 
@@ -44,8 +55,23 @@ https://edge.caelaralabs.com/.well-known/jwks.json. No page content is kept.
 | `SKILL.md` | What the agent reads: the rules and each guardrail, with request examples |
 | `mcp.json` | The MCP server definitions (local stdio server, firewall server, optional remote and intelligence servers) |
 | `scripts/setup.mjs` | Zero-dependency setup: key, secure storage, server registration |
+| `scripts/verify.mjs` | Zero-dependency offline verifier for receipts, header receipts and Execution Passports (`--self-test` included) |
+| `examples/clearinghouse-loop.mjs` | Reference loop: delegate a capped sub-key, run work, verify the receipt offline |
+| `scripts/x-osint-publisher.mjs` | Turns one verified multi-vantage observation into a plain-language post (`--dry-run`, `--preview`, `--live`) |
+| `glama.json` | Glama listing metadata |
 | `registry/server.json` | MCP Registry entry for `com.caelaralabs/mcp` (npm stdio and Streamable HTTP) |
 | `registry/smithery.yaml` | Smithery listing: start command and connection settings |
+
+## Verify anything offline
+
+```bash
+node scripts/verify.mjs --self-test
+node scripts/verify.mjs --receipt <compact JWS>
+node scripts/verify.mjs --passport passport.json --jwks-file jwks.json
+```
+
+Download https://edge.caelaralabs.com/.well-known/jwks.json once and pass `--jwks-file` to verify with no
+network at all.
 
 ## Keys and privacy
 
