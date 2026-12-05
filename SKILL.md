@@ -1,7 +1,7 @@
 ---
 name: open-edge-network
 description: Open Edge Network by Caelara Labs, the verifiable machine clearinghouse and trust protocol, for OpenClaw agents. Execution Passports and offline-verifiable receipts, hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, and live multi-vantage OSINT with certificate intelligence.
-version: 1.0.3
+version: 1.0.4
 homepage: https://edge.caelaralabs.com
 metadata:
   openclaw:
