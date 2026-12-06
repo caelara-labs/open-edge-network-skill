@@ -1,0 +1,62 @@
+# One-time, manual only: add the posts in .github/x-queue/<file>.json to the Caelara Labs X queue, once each.
+# The queue re-checks every post on arrival and publishes approved ones within its own daily caps. The token is read
+# from the repository secret, is masked by Actions and is never printed; each line shows only id, http, ok, status and
+# queue id. Removed after use.
+name: x-queue once
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: Post file in .github/x-queue
+        required: true
+        default: shield-extension-2026-12-06.json
+permissions:
+  contents: read
+concurrency:
+  group: x-queue-once
+  cancel-in-progress: false
+jobs:
+  enqueue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add each post once to the Caelara Labs X queue
+        env:
+          OEN_INGEST_TOKEN: ${{ secrets.OEN_INGEST_TOKEN }}
+          POST_FILE: ${{ inputs.file }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { readFileSync } from 'node:fs';
+          const file = process.env.POST_FILE;
+          if (!/^[A-Za-z0-9._-]+\.json$/.test(file)) { console.log('bad file name'); process.exit(1); }
+          const token = String(process.env.OEN_INGEST_TOKEN ?? '').trim();
+          if (!token) { console.log('OEN_INGEST_TOKEN is not set'); process.exit(1); }
+          const { posts } = JSON.parse(readFileSync(`.github/x-queue/${file}`, 'utf8'));
+          if (!Array.isArray(posts) || !posts.length || new Set(posts.map((p) => p.text)).size !== posts.length) { console.log('posts missing or repeated'); process.exit(1); }
+          let failed = 0;
+          for (const p of posts) {
+            if (typeof p.text !== 'string' || p.text.length > 280) { console.log(`${p.id}: skipped, longer than 280`); failed++; continue; }
+            let res = null, d = {};
+            try {
+              res = await fetch('https://status.caelaralabs.com/v1/oen/control/ingest', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'CaelaraLabs-Engine/1.0' },
+                body: JSON.stringify({ v: 1, kind: 'x_post', text: p.text, source_release: p.source_release }),
+                signal: AbortSignal.timeout(20000),
+              });
+              d = await res.json().catch(() => ({}));
+            } catch { /* reported below */ }
+            const status = typeof d.status === 'string' && /^[a-z_]{1,20}$/.test(d.status) ? d.status : '-';
+            const id = typeof d.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(d.id) ? d.id : '-';
+            const problems = Array.isArray(d.problems) ? ' problems=' + d.problems.filter((x) => typeof x === 'string').map((x) => x.slice(0, 80)).join('; ') : '';
+            const ok = !!res && res.ok && d.ok === true && status !== 'rejected';
+            if (!ok) failed++;
+            console.log(`${p.id}: http=${res ? res.status : 'none'} ok=${d.ok === true} status=${status} queue_id=${id}${problems}`);
+          }
+          console.log(`${posts.length - failed}/${posts.length} queued`);
+          process.exit(failed ? 1 : 0);
+          EOF
