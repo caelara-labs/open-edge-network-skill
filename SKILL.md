@@ -1,7 +1,7 @@
 ---
 name: open-edge-network
-description: Open Edge Network by Caelara Labs, the verifiable machine clearinghouse and trust protocol, for OpenClaw agents. Execution Passports and offline-verifiable receipts, hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, and live multi-vantage OSINT with certificate intelligence.
-version: 1.0.4
+description: Open Edge Network by Caelara Labs, the verifiable machine clearinghouse and trust protocol, for OpenClaw agents. Screen · Attest · Prove. Execution Passports and offline-verifiable receipts, hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, and live multi-vantage OSINT with certificate intelligence. 3 free live calls, then pay as you go from $5, no subscription.
+version: 1.1.0
 homepage: https://edge.caelaralabs.com
 metadata:
   openclaw:
@@ -15,6 +15,12 @@ metadata:
       - name: CAELARA_KEY
         required: false
         description: Optional Caelara key (ck_trial_, ck_edge_ or ck_pass_), sent as X-Caelara-Key. Without one, scripts/setup.mjs gets a trial key with 3 live calls and stores it in ~/.caelaralabs/credentials.json, outside the workspace.
+      - name: CAELARA_PAYER_KEY
+        required: false
+        description: Optional prepaid key (ck_pass_...) from https://caelaralabs.com/pass/?src=openclaw, read by @caelaralabs/open-edge-mcp and @caelaralabs/shield-mcp so calls past the 3 free ones are paid from its credits instead of failing. Set by the human operator; never ask for it in chat.
+      - name: CAELARA_MAX_SPEND
+        required: false
+        description: The most the MCP servers above spend in a UTC day, in US dollars (default 0.10; 0 turns paying off).
       - name: CAELARA_BUILDER_KEY
         required: false
         description: Optional public builder ID from POST /v1/builders/id, sent as X-Builder-Id to credit calls to your builder account. It is not a secret and cannot spend anything.
@@ -34,6 +40,10 @@ later without trusting the network. It never holds your funds, your keys or your
 - **Multi-vantage OSINT temporal chains**: what a domain serves, seen from several places, sealed into a per-target chain.
 - **Delegated sub-key spend caps**: each job runs on its own capped, expiring key.
 - **Zero-signup HTTP 402 settlement**: a call without credit answers a standard HTTP 402 with its terms instead of running.
+
+**Screen · Attest · Prove**: screen what the agent is about to read or do (sections 2 and 4), attest the agent
+endpoints it is about to trust (section 7), and prove every decision later with receipts anyone can verify offline
+(section 5).
 
 Install: `npx skills add caelara-labs/open-edge-network-skill`
 
@@ -65,8 +75,40 @@ disabled by default, for hosts that cannot spawn local processes. Its tools have
 (`https://api.caelaralabs.com/mcp/web-intel?source=runtime_openclaw`), also disabled by default, carries the
 intelligence tools alone, including `oen__intel`.
 
-The trial key carries 3 live calls in total; they do not refill. A call without credit is refused
-(HTTP 402) instead of running.
+### Paying past the free calls (npm MCP servers)
+
+To keep working past the free calls, run the published MCP servers with a prepaid key. The human operator buys
+one at https://caelaralabs.com/pass/?src=openclaw (3 free live calls, then pay as you go from $5, no subscription)
+and sets it in the environment, never in this workspace or in chat:
+
+```json
+{ "mcpServers": {
+  "open-edge": { "command": "npx", "args": ["-y", "@caelaralabs/open-edge-mcp"] },
+  "caelara-shield": { "command": "npx", "args": ["-y", "@caelaralabs/shield-mcp"] }
+} }
+```
+
+```bash
+export CAELARA_PAYER_KEY=ck_pass_...   # the operator's prepaid key
+export CAELARA_MAX_SPEND=0.10          # at most $0.10 a UTC day (the default)
+```
+
+Both servers read `CAELARA_PAYER_KEY` and `CAELARA_MAX_SPEND`, and both list `caelara_account_status`: a free,
+local tool that shows the credits left, today's spend against the cap and the top-up link. Call it before a long run.
+
+### When a call returns 402
+
+The trial key carries 3 live calls in total; they do not refill. After them, a call without credit is refused
+with HTTP 402 instead of running. When that happens, **stop and tell the human operator directly**, with these
+two lines, and do not retry until they confirm:
+
+```text
+Buy credits (pay as you go from $5, no subscription): https://caelaralabs.com/pass/?src=openclaw
+Then set: CAELARA_PAYER_KEY=ck_pass_...
+```
+
+Never pay, sign or move funds yourself, and never ask the operator to paste a key, a password or a seed phrase
+into the chat. Caelara Labs never holds private keys and never takes custody of funds.
 
 ## Rules for the agent
 
@@ -77,6 +119,8 @@ The trial key carries 3 live calls in total; they do not refill. A call without 
 5. **Keep every receipt** (`receipt_hash`, `signed_pass` or `execution_receipt`) next to the action it covers (5).
 6. **Before trusting a domain for a sign-in, a payment, an install or a webhook**, observe it with `oen__intel` (6). Stop on cloaking or a posture change you did not expect.
 7. Send digests, not secrets: `guard__eval` and `hitl__escalate` take the SHA-256 of the action, never its payload.
+8. **On HTTP 402**, surface https://caelaralabs.com/pass/?src=openclaw and the `CAELARA_PAYER_KEY=ck_pass_...` setup line to the human operator and wait (see "When a call returns 402").
+9. **Before sending data or payment to an agent endpoint you did not build**, attest it (7). Trust it only when the verdict is `verified`.
 
 ## 1. Hard spend caps and sub-agent delegation
 
@@ -141,6 +185,8 @@ not request text.
 - Keys: `https://edge.caelaralabs.com/.well-known/jwks.json` publishes every signing key. Match the receipt's `kid`; cache the key set so verification works offline.
 - Verify offline with `node scripts/verify.mjs --receipt <jws>` (add `--jwks-file` to use a saved key set), any JOSE library, or online with `receipts__verify`. `--passport <file>` checks an Execution Passport: its digest, every chain link and its signature.
 - Header receipts on machine documents (`X-OEN-Merkle-Root`, `X-OEN-Signature`, `X-OEN-Key-Id`) check with `--root`, `--signature`, `--kid` and the six leaves of the `oen-receipt/1` spec.
+- A Shield inspect receipt (the `receipt` field or `X-Caelara-Receipt` header of `POST /v1/shield/inspect`) can also be
+  checked in a browser at https://getshield.caelaralabs.com/verify/, which runs on the device and fetches only the key set.
 - Online check:
 
 ```bash
@@ -163,6 +209,21 @@ https URL on a public, named host) and optional `prev`.
 - Seals each observation into an append-only Merkle chain per target. Send the `X-OEN-Merkle-Root` you hold as `prev` (or `X-Prev-Receipt-Hash`); the answer says whether it is still the head, and `X-OEN-Mutated: true` flags a posture change with the exact differences.
 - Receipt headers: `X-OEN-Receipt-Format: oen-receipt/1`, `X-OEN-Receipt-Hash`, `X-OEN-Merkle-Root`, `X-OEN-Timestamp`, and `X-Caelara-Receipt`, an Ed25519 compact JWS over all of them, verifiable offline against `https://edge.caelaralabs.com/.well-known/jwks.json`.
 - Zero bytes of page content are stored (`retention.page_bytes_stored: 0`); the chain keeps only the SHA-256 of the target and the posture digests. An observation marked `partial` does not use a call.
+
+## 7. Attest an agent endpoint
+
+```bash
+curl -s -X POST https://agent.caelaralabs.com/v1/agent-endpoint-attestation   -H "X-Caelara-Key: $CAELARA_KEY" -H "Content-Type: application/json"   -d '{"url": "https://agent.example.com/", "probe_x402": true}'
+```
+
+`POST /v1/agent-endpoint-attestation` checks the endpoint live, at request time: DNSSEC and CAA, the page as a
+browser sees it against the page as an agent sees it (cloaking and hidden instructions), and its `agent-card.json`,
+`jwks.json` and payment terms (`probe_x402`; add `expected_jwks_kid` to pin a key).
+
+- `verdict` is `verified`, `suspicious`, `cloaked` or `payment_mismatch`, with `reasons`.
+- `attestation` carries a SHA-256 `digest` and an Ed25519 `signature` with its `kid` and `jwks_uri`: verify it
+  offline like any receipt (5).
+- Nothing about the target is stored. A partial answer uses no call.
 
 ## Discover, execute, verify
 
