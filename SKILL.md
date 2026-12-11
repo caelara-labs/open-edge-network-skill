@@ -20,7 +20,7 @@ metadata:
         description: Optional prepaid key (ck_pass_...) from https://caelaralabs.com/pass/?src=openclaw, read by @caelaralabs/open-edge-mcp and @caelaralabs/shield-mcp so calls past the 3 free ones are paid from its credits instead of failing. Set by the human operator; never ask for it in chat.
       - name: CAELARA_MAX_SPEND
         required: false
-        description: The most the MCP servers above spend in a UTC day, in US dollars (default 0.10; 0 turns paying off).
+        description: The most the MCP servers above spend in a UTC day, in US dollars (default 1.00; 0 turns paying off).
       - name: CAELARA_BUILDER_KEY
         required: false
         description: Optional public builder ID from POST /v1/builders/id, sent as X-Builder-Id to credit calls to your builder account. It is not a secret and cannot spend anything.
@@ -90,7 +90,7 @@ and sets it in the environment, never in this workspace or in chat:
 
 ```bash
 export CAELARA_PAYER_KEY=ck_pass_...   # the operator's prepaid key
-export CAELARA_MAX_SPEND=0.10          # at most $0.10 a UTC day (the default)
+export CAELARA_MAX_SPEND=1.00          # at most $1.00 a UTC day (the default)
 ```
 
 Both servers read `CAELARA_PAYER_KEY` and `CAELARA_MAX_SPEND`, and both list `caelara_account_status`: a free,
