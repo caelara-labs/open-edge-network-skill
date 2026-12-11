@@ -1,7 +1,7 @@
 ---
 name: open-edge-network
 description: Open Edge Network by Caelara Labs, the verifiable machine clearinghouse and trust protocol, for OpenClaw agents. Screen · Attest · Prove. Execution Passports and offline-verifiable receipts, hard spend caps for cron jobs and sub-agents, a pre-execution firewall for fetched pages and untrusted input, a deterministic JavaScript sandbox, human approval before high-impact actions, and live multi-vantage OSINT with certificate intelligence. 3 free live calls, then pay as you go from $5, no subscription.
-version: 1.1.0
+version: 1.1.1
 homepage: https://edge.caelaralabs.com
 metadata:
   openclaw:
@@ -45,7 +45,7 @@ later without trusting the network. It never holds your funds, your keys or your
 endpoints it is about to trust (section 7), and prove every decision later with receipts anyone can verify offline
 (section 5).
 
-Install: `npx skills add caelara-labs/open-edge-network-skill`
+Install: `npx skills@1.10.1 add caelara-labs/open-edge-network-skill`
 
 Use this skill when an OpenClaw agent runs unattended (cron heartbeats, long loops, sub-agents), reads
 pages or skills you do not control, runs untrusted code, needs to know what a domain really serves before trusting it, or is about to take an
@@ -66,7 +66,7 @@ server reads. No key is ever written into the OpenClaw config or this workspace.
 
 | Server | Transport | Tools used below |
 |---|---|---|
-| `open-edge-network` | stdio, `npx -y @caelaralabs/mcp` | `caelara_api_keys__delegate`, `caelara_api_guard__eval`, `shield_check_expenditure`, `shield_inspect`, `caelara_api_sandbox__eval`, `caelara_api_hitl__escalate`, `caelara_api_hitl__status`, `caelara_api_oen__intel`, `caelara_api_receipts__verify` |
+| `open-edge-network` | stdio, `npx -y @caelaralabs/mcp@1.3.4` | `caelara_api_keys__delegate`, `caelara_api_guard__eval`, `shield_check_expenditure`, `shield_inspect`, `caelara_api_sandbox__eval`, `caelara_api_hitl__escalate`, `caelara_api_hitl__status`, `caelara_api_oen__intel`, `caelara_api_receipts__verify` |
 | `caelara-shield` | Streamable HTTP, `https://shield.caelaralabs.com/mcp` | `shield_proxy_fetch`, `shield_scan_prompt`, `shield_validate_output` |
 
 `mcp.json` also carries `open-edge-network-http` (`https://api.caelaralabs.com/mcp?source=runtime_openclaw`),
@@ -83,8 +83,8 @@ and sets it in the environment, never in this workspace or in chat:
 
 ```json
 { "mcpServers": {
-  "open-edge": { "command": "npx", "args": ["-y", "@caelaralabs/open-edge-mcp"] },
-  "caelara-shield": { "command": "npx", "args": ["-y", "@caelaralabs/shield-mcp"] }
+  "open-edge": { "command": "npx", "args": ["-y", "@caelaralabs/open-edge-mcp@1.1.2"] },
+  "caelara-shield": { "command": "npx", "args": ["-y", "@caelaralabs/shield-mcp@1.7.2"] }
 } }
 ```
 
@@ -95,6 +95,14 @@ export CAELARA_MAX_SPEND=1.00          # at most $1.00 a UTC day (the default)
 
 Both servers read `CAELARA_PAYER_KEY` and `CAELARA_MAX_SPEND`, and both list `caelara_account_status`: a free,
 local tool that shows the credits left, today's spend against the cap and the top-up link. Call it before a long run.
+
+### Payment rails in the 402
+
+A call without credit answers HTTP 402 with four ways to pay: USDC on **Base** (x402 `exact`, signed by a wallet), and a
+direct USDC transfer on **Ethereum**, **Arbitrum** or **Solana** (`onchain-transfer`, verified on chain by the gateway).
+The two MCP servers above never pay or transfer on their own wallet: they use `CAELARA_PAYER_KEY` credits. An operator
+who wants an agent wallet to pay uses `@caelaralabs/agentkit@0.2.0` (Coinbase AgentKit), which pays Base `exact` within
+its caps and sends an on-chain transfer only on the networks the operator opts into with `CAELARA_ONCHAIN_RAILS`.
 
 ### When a call returns 402
 

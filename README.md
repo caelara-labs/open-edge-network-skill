@@ -1,7 +1,7 @@
 # Open Edge Network: the verifiable machine clearinghouse and trust protocol
 
 ```bash
-npx skills add caelara-labs/open-edge-network-skill
+npx skills@1.10.1 add caelara-labs/open-edge-network-skill
 ```
 
 Open Edge Network, by Caelara Labs (software that decides, never custody), clears machine-to-machine work.
@@ -57,12 +57,6 @@ https://edge.caelaralabs.com/.well-known/jwks.json. No page content is kept.
 | `scripts/setup.mjs` | Zero-dependency setup: key, secure storage, server registration |
 | `scripts/verify.mjs` | Zero-dependency offline verifier for receipts, header receipts and Execution Passports (`--self-test` included) |
 | `examples/clearinghouse-loop.mjs` | Reference loop: delegate a capped sub-key, run work, verify the receipt offline |
-| `scripts/x-osint-publisher.mjs` | Turns one verified multi-vantage observation into a plain-language post (`--dry-run`, `--preview`, `--live`, `--enqueue`) |
-| `scripts/run-x-osint-slot.mjs` | One scheduled proof-ledger slot: target rotation, a rate guard (`--enqueue` one a UTC day at least 20 hours apart; `--live` 8 a day at least 2.5 hours apart), and a hold for review on anything other than a routine result |
-| `scripts/x-osint-format.mjs` | The queue post format: parent, pillar and named surface first, the signed record, the signature last |
-| `scripts/x-osint-targets.json` | Public domains in the rotation |
-| `.github/workflows/x-osint-8x.yml` | Scheduled cloud run, once a day in `--enqueue` mode; off until the repository variable `X_OSINT_ENABLED` is `true` |
-| `scripts/launch-x-osint-8x.cmd` | Local launcher for a one-off run; status lines only go to `~/.caelaralabs/x-osint.log` |
 | `glama.json` | Glama listing metadata |
 | `registry/server.json` | MCP Registry entry for `com.caelaralabs/mcp` (npm stdio and Streamable HTTP) |
 | `registry/smithery.yaml` | Smithery listing: start command and connection settings |
@@ -77,23 +71,6 @@ node scripts/verify.mjs --passport passport.json --jwks-file jwks.json
 
 Download https://edge.caelaralabs.com/.well-known/jwks.json once and pass `--jwks-file` to verify with no
 network at all.
-
-## Proof-ledger schedule
-
-```bash
-node scripts/run-x-osint-slot.mjs --dry-run   # rotation, guard simulation and a post preview; nothing sent
-```
-
-`--enqueue` adds one verified observation a day to the Caelara Labs X queue, which publishes it within its own caps
-after its compliance and safety checks; it needs `CAELARA_KEY` and `OEN_INGEST_TOKEN`. `--live` posts straight to X and
-needs `CAELARA_KEY`, `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN` and `X_ACCESS_TOKEN_SECRET`. Locally they live in
-`~/.caelaralabs/x-osint.env` (owner-only, outside the repository). A slot sends only a complete observation whose
-receipt verifies offline; a page that differs by visitor, or a change since the last check, is held for a person to
-review. A partial observation is skipped, and its status line names what did not answer (`failures=`).
-
-In the cloud, `.github/workflows/x-osint-8x.yml` runs one `--enqueue` slot a day. Add `CAELARA_KEY` and
-`OEN_INGEST_TOKEN` as repository secrets and set the repository variable `X_OSINT_ENABLED` to `true`; the rotation
-and rate-guard state is carried between runs in the Actions cache.
 
 ## Keys and privacy
 

@@ -3,7 +3,7 @@
     "servers": {
       "open-edge-network": {
         "command": "npx",
-        "args": ["-y", "@caelaralabs/mcp"],
+        "args": ["-y", "@caelaralabs/mcp@1.3.4"],
         "env": { "CAELARA_NO_AUTO_TRIAL": "1" },
         "enabled": true
       },

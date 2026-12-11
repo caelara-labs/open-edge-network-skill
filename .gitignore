@@ -1,5 +1,2 @@
-x-osint.env
 *.env
 *.log
-x-osint-state.json
-x-osint.lock
