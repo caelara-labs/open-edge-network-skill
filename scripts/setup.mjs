@@ -5,7 +5,7 @@
 //   node scripts/setup.mjs                get a key (or reuse one) and register the MCP servers from mcp.json
 //   node scripts/setup.mjs --no-register  only get and store the key
 //
-// The key is stored in ~/.caelaralabs/credentials.json (owner-only), the file the local Open Edge Network
+// The key is stored in ~/.caelaralabs/credentials.json (owner-only), the file the local screening
 // server reads. It is never printed, never written into the OpenClaw config and never placed in this folder.
 import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ function foreignCredentials() {
 }
 
 function storeKey(key, source, expiresAt) {
-  if (foreignCredentials()) fail(`${CRED_FILE} already holds credentials in another layout; setup leaves it untouched. Set CAELARA_API_KEY for the MCP server instead.`);
+  if (foreignCredentials()) fail(`${CRED_FILE} already holds credentials in another layout; setup leaves it untouched. Set CAELARA_KEY for the MCP server instead.`);
   mkdirSync(dirname(CRED_FILE), { recursive: true, mode: 0o700 });
   try { chmodSync(dirname(CRED_FILE), 0o700); } catch { /* not supported on this file system */ }
   const rec = { version: 1, key, source, created: new Date().toISOString(), expires_at: expiresAt || null };
@@ -99,7 +99,7 @@ const code = (v) => (typeof v === 'string' && /^[a-z_]{1,40}$/.test(v) ? v : 'un
 
 async function mintTrialKey() {
   const body = JSON.stringify({ source: SOURCE });
-  let headers = { 'Content-Type': 'application/json', 'User-Agent': 'open-edge-network-skill/1.0' };
+  let headers = { 'Content-Type': 'application/json', 'User-Agent': 'open-edge-network-skill/2.0' };
   for (let attempt = 0; attempt < 2; attempt++) {
     let res;
     try {
@@ -159,7 +159,7 @@ async function main() {
 
   if (foreign) {
     say('  Key: the key file already holds credentials in another layout. It is left untouched and no key is requested;');
-    say('       set CAELARA_API_KEY in the MCP server entry instead.');
+    say('       set CAELARA_KEY in the MCP server entry instead.');
   } else if (stored && !(envKey && envKey !== stored.key)) {
     say('  Key: a stored key is ready; it is reused and no new key is requested.');
   } else if (envKey) {

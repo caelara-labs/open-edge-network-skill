@@ -1,0 +1,21 @@
+{
+  "name": "open-edge-network-skill",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Screen prompts, links and content before an agent acts on them, resolve name.oen handles, set up a local non-custodial wallet, and verify Ed25519 receipts offline. Software that decides and proves, never custody.",
+  "license": "MIT",
+  "author": "Caelara Labs <ops@caelaralabs.com>",
+  "homepage": "https://edge.caelaralabs.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/caelara-labs/open-edge-network-skill.git"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "verify": "node scripts/oen-verify.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

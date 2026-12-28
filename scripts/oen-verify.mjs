@@ -1,22 +1,26 @@
 #!/usr/bin/env node
 // Offline verifier for Open Edge Network receipts and Execution Passports. Zero dependencies, Node 18 or later.
 //
-//   node scripts/verify.mjs --receipt <compact JWS> [--leaves <json array | file>]
-//   node scripts/verify.mjs --passport <passport.json>
-//   node scripts/verify.mjs --hash <sha256> --body <file>          the body digest of a header receipt
-//   node scripts/verify.mjs --hash <root> --leaves <json | file>    a Merkle root against its leaves
-//   node scripts/verify.mjs --root <hex> --signature <b64url> --kid <kid>   a header receipt (X-OEN-* headers)
-//   node scripts/verify.mjs --self-test
+//   node scripts/oen-verify.mjs                                         the bundled sample receipt
+//   node scripts/oen-verify.mjs <compact JWS | file> [--leaves <json array | file>]    a receipt or signed pass (or --receipt)
+//   node scripts/oen-verify.mjs --passport <passport.json>
+//   node scripts/oen-verify.mjs --hash <sha256> --body <file>          the body digest of a header receipt
+//   node scripts/oen-verify.mjs --hash <root> --leaves <json | file>    a Merkle root against its leaves
+//   node scripts/oen-verify.mjs --root <hex> --signature <b64url> --kid <kid>   a header receipt (X-OEN-* headers)
+//   node scripts/oen-verify.mjs --self-test
 //
-// Keys: https://edge.caelaralabs.com/.well-known/jwks.json, or --jwks-file <path> for a fully offline check
-// (download the key set once and keep it). Add --json for machine-readable output. Exit 0 valid, 1 invalid, 2 usage.
+// Keys: the published key set pinned in scripts/keys/jwks.json, so nothing touches the network. --live reads
+// https://edge.caelaralabs.com/.well-known/jwks.json instead (use it when a key id is unknown); --jwks-file <path> reads your
+// own copy. Add --json for machine-readable output. Exit 0 valid, 1 invalid, 2 usage.
 import { createHash, createPublicKey, generateKeyPairSync, sign as edSign, verify as edVerify } from 'node:crypto';
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const JWKS_URL = 'https://edge.caelaralabs.com/.well-known/jwks.json';
 export const RECEIPT_FORMAT = 'oen-receipt/1';
 export const PASSPORT_SCHEMA = 'caelara-execution-passport/1';
+export const PINNED_KEYS = new URL('./keys/jwks.json', import.meta.url);
+const SAMPLE = new URL('./keys/sample-receipt.json', import.meta.url);
 const HEX64 = /^[0-9a-f]{64}$/;
 const JWS_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const SKEW_SECONDS = 300;
@@ -45,8 +49,10 @@ export function merkleRoot(leaves) {
   return mth(hashes).toString('hex');
 }
 
-export async function loadJwks({ file, url = JWKS_URL } = {}) {
-  if (file) return JSON.parse(readFileSync(file, 'utf8'));
+export const pinnedJwks = () => JSON.parse(readFileSync(PINNED_KEYS, 'utf8'));
+export const sampleReceipt = () => JSON.parse(readFileSync(SAMPLE, 'utf8')).receipt;
+export async function loadJwks({ file, live = false, url = JWKS_URL } = {}) {
+  if (!live) return file ? JSON.parse(readFileSync(file, 'utf8')) : pinnedJwks();
   const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`key set unavailable (HTTP ${res.status})`);
   return res.json();
@@ -55,7 +61,7 @@ export async function loadJwks({ file, url = JWKS_URL } = {}) {
 function keyFor(jwks, kid) {
   const jwk = (jwks?.keys ?? []).find((k) => k.kid === kid);
   if (!jwk) return null;
-  if (jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || typeof jwk.x !== 'string') return null;
+  if (jwk.revoked === true || jwk.kty !== 'OKP' || jwk.crv !== 'Ed25519' || typeof jwk.x !== 'string') return null;
   return createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: jwk.x }, format: 'jwk' });
 }
 
@@ -71,7 +77,7 @@ export function verifyJws(token, jwks, { now = Math.floor(Date.now() / 1000), le
   }
   add('algorithm EdDSA', header.alg === 'EdDSA', String(header.alg));
   const key = keyFor(jwks, header.kid);
-  if (add('kid found in the key set (Ed25519)', !!key, String(header.kid))) {
+  if (add('signing key is in the key set (Ed25519, not revoked)', !!key, String(header.kid))) {
     add('Ed25519 signature', edVerify(null, Buffer.from(`${h}.${p}`, 'ascii'), key, b64u(s)));
   }
   if (claims.iat !== undefined) add('issued-at not in the future', Number.isFinite(claims.iat) && claims.iat <= now + SKEW_SECONDS, new Date(claims.iat * 1000).toISOString());
@@ -202,7 +208,9 @@ function print(result, asJson) {
 
 async function main() {
   const argv = process.argv.slice(2);
+  const FLAGS = ['--json', '--live', '--self-test'];
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+  const bare = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && !FLAGS.includes(argv[i - 1])));
   const asJson = argv.includes('--json');
   if (argv.includes('--self-test')) {
     const r = selfTest();
@@ -211,7 +219,7 @@ async function main() {
     console.log(pass ? `SELF-TEST PASSED (${r.length} checks)` : 'SELF-TEST FAILED');
     process.exit(pass ? 0 : 1);
   }
-  const usage = () => { console.error('Usage: node scripts/verify.mjs --receipt <jws> | --passport <file> | --hash <hex> (--body <file> | --leaves <json>) | --root <hex> --signature <b64url> --kid <kid> | --self-test  [--jwks-file <path>] [--json]'); process.exit(2); };
+  const usage = () => { console.error('Usage: node scripts/oen-verify.mjs [<jws | file>] | --passport <file> | --hash <hex> (--body <file> | --leaves <json>) | --root <hex> --signature <b64url> --kid <kid> | --self-test  [--live | --jwks-file <path>] [--json]'); process.exit(2); };
   let leaves;
   try { leaves = readJsonArg(opt('--leaves')); } catch (e) { console.error(`verify: ${e.message}`); process.exit(2); }
 
@@ -226,14 +234,19 @@ async function main() {
   }
 
   let jwks;
-  try { jwks = await loadJwks({ file: opt('--jwks-file'), url: opt('--jwks-url') ?? JWKS_URL }); } catch (e) { console.error(`verify: ${e.message}`); process.exit(2); }
+  try { jwks = await loadJwks({ file: opt('--jwks-file'), live: argv.includes('--live') }); } catch (e) { console.error(`verify: ${e.message}`); process.exit(2); }
   let r;
-  if (opt('--receipt')) r = verifyJws(opt('--receipt'), jwks, { leaves });
+  const given = opt('--receipt') ?? bare[0];
+  if (given) r = verifyJws((existsSync(given) ? readFileSync(given, 'utf8') : given).trim(), jwks, { leaves });
   else if (opt('--passport')) r = verifyPassport(JSON.parse(readFileSync(opt('--passport'), 'utf8')), jwks);
   else if (opt('--root')) r = verifyHeaderReceipt({ root: opt('--root'), signature: opt('--signature'), kid: opt('--kid') }, jwks, { leaves });
-  else usage();
+  else if (!argv.some((a) => a.startsWith('--') && !['--json', '--live', '--jwks-file'].includes(a))) {
+    if (!asJson) console.log('No receipt given: checking the bundled sample.');
+    r = verifyJws(sampleReceipt(), jwks);
+  } else usage();
   print(r, asJson);
   process.exit(r.valid ? 0 : 1);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();
+// Skill installers often link the folder, so both sides are compared as real paths.
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

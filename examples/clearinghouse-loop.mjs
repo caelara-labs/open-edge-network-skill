@@ -5,7 +5,7 @@
 //      sub-key only, so it can never spend past the cap or outlive the expiry.
 //   2. Execute: deterministic work in the sandbox (POST /v1/sandbox/eval), a multi-vantage observation
 //      (GET /v1/oen/intel), or a claim on a proof-gated bounty (POST /v1/bounties/claim).
-//   3. Verify: check the returned oen-receipt/1 receipt offline with scripts/verify.mjs before trusting the result.
+//   3. Verify: check the returned oen-receipt/1 receipt offline with scripts/oen-verify.mjs before trusting the result.
 //
 //   node examples/clearinghouse-loop.mjs                         dry run: prints the plan, sends nothing
 //   node examples/clearinghouse-loop.mjs --live --work sandbox
@@ -18,7 +18,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { loadJwks, verifyJws, JWKS_URL } from '../scripts/verify.mjs';
+import { loadJwks, verifyJws, JWKS_URL } from '../scripts/oen-verify.mjs';
 
 const API = 'https://api.caelaralabs.com';
 const KEY_RE = /^ck_(trial|edge|pass|live)_[A-Za-z0-9_-]{8,}$/;
@@ -69,12 +69,12 @@ async function main() {
   if (WORK === 'sandbox') say(`  2. Execute   POST ${API}/v1/sandbox/eval  deterministic JavaScript, no network or filesystem`);
   if (WORK === 'osint') say(`  2. Execute   GET  ${API}/v1/oen/intel?target=${encodeURIComponent(TARGET)}  multi-vantage observation`);
   if (WORK === 'bounty') say(`  2. Execute   POST ${API}/v1/sandbox/eval for an execution receipt, then POST ${API}/v1/bounties/claim`);
-  say(`  3. Verify    offline against ${JWKS_URL} (scripts/verify.mjs)`);
+  say(`  3. Verify    offline against ${JWKS_URL} (scripts/oen-verify.mjs)`);
   if (!LIVE) { say(); say('Add --live to run it. Each live step uses calls from your key; the sub-key caps them.'); return; }
 
   const parent = parentKey();
   if (!parent) fail('no key found: set CAELARA_KEY or run node scripts/setup.mjs first.');
-  const jwks = await loadJwks();
+  const jwks = await loadJwks({ live: true });
 
   // 1. Delegate. The sub-key lives in memory only.
   const d = await call('POST', '/v1/keys/delegate', parent, { max_egu: MAX_EGU, ttl_seconds: TTL, allowed_suites: SCOPES[WORK], require_prev_receipt_hash: false });

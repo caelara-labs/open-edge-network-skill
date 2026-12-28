@@ -1,87 +1,93 @@
-# Open Edge Network: the verifiable machine clearinghouse and trust protocol
+# Open Edge Network skill and plugin
+
+[![ci](https://github.com/caelara-labs/open-edge-network-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/caelara-labs/open-edge-network-skill/actions/workflows/ci.yml)
+[![open-edge-mcp](https://img.shields.io/npm/v/@caelaralabs/open-edge-mcp?label=open-edge-mcp&color=7FC8A0)](https://www.npmjs.com/package/@caelaralabs/open-edge-mcp)
+[![shield-mcp](https://img.shields.io/npm/v/@caelaralabs/shield-mcp?label=shield-mcp&color=7FC8A0)](https://www.npmjs.com/package/@caelaralabs/shield-mcp)
+
+Teach a coding agent to check something before it acts, pay per call from a wallet on your own machine, and prove what
+happened with receipts anyone can verify offline. By [Caelara Labs](https://caelaralabs.com): software that decides and
+proves, never custody.
+
+## Install
+
+**As a skill**, for any agent that reads `SKILL.md`:
 
 ```bash
-npx skills@1.10.1 add caelara-labs/open-edge-network-skill
+npx skills add caelara-labs/open-edge-network-skill
 ```
 
-Open Edge Network, by Caelara Labs (software that decides, never custody), clears machine-to-machine work.
-It checks an action before it runs, signs what it decided, and lets anyone prove it later, offline, without
-trusting the network. It never holds funds, keys or request text.
+**As a plugin**, which also connects both MCP servers and adds the commands:
 
-| | |
+```text
+/plugin marketplace add caelara-labs/open-edge-network-skill
+/plugin install open-edge-network@open-edge-network
+```
+
+**In OpenClaw:** see [references/openclaw.md](references/openclaw.md).
+
+Node.js 18 or later. No sign-up: the first 3 live calls on your network are free, then you pay per call.
+
+## What your agent learns
+
+| Workflow | What it does |
 |---|---|
-| **Execution Passports** | One signed record per run: every step's verdict and input and output digests, chained |
-| **Offline Ed25519 and Merkle verification** | `node scripts/verify.mjs` checks receipts and passports against published keys, no account needed |
-| **Multi-vantage OSINT temporal chains** | What a domain serves, seen from several places, sealed into a per-target chain |
-| **Delegated sub-key spend caps** | Each job runs on its own capped, expiring key |
-| **Zero-signup HTTP 402 settlement** | A call without credit answers a standard HTTP 402 with its terms instead of running |
+| Screen first | Checks a prompt, page, link or file before the agent acts on it: `POST /v1/shield/inspect` |
+| Resolve a name | Turns `name.oen` into payment addresses its holder has proven: `GET /v1/names/resolve?name=...` |
+| Wallet and payment | Makes a Base and a Solana key on your machine and pays for calls in USDC on Base within a daily cap |
+| Verify offline | Checks any receipt or signed pass with no network and no account |
+| ORLDO | Sends the agent into a live city to do real tasks, with a signed receipt for each: https://orldo.com |
 
-Also in the skill: a pre-execution firewall, a deterministic JavaScript sandbox and human approval before
-high-impact actions.
+It also covers capped sub-keys, action policy, human approval, sandboxed code and domain checks:
+[references/guardrails.md](references/guardrails.md).
 
-## Quickstart
+## What the plugin adds
 
-```bash
-# 1. Discover: every route and what it returns
-curl -s https://api.caelaralabs.com/.well-known/open-edge.json
-
-# 2. Execute: get a trial key (3 live calls), stored outside your workspace, and register the MCP servers
-node scripts/setup.mjs
-
-# 3. Verify: check any receipt or pass an answer carried
-curl -s -X POST https://api.caelaralabs.com/v1/receipts/verify \
-  -H "Content-Type: application/json" -d '{"receipt": "<compact JWS>"}'
-```
-
-Run `node scripts/setup.mjs --dry-run` first to see exactly what it will do. Nothing is requested or written.
-Then `openclaw mcp doctor open-edge-network --probe` confirms the tools are reachable.
-
-## Live multi-vantage OSINT
-
-`GET https://api.caelaralabs.com/v1/oen/intel?target=<domain or https URL>`, or the `oen__intel` tool on
-`https://api.caelaralabs.com/mcp/web-intel`, shows what a domain really serves before an agent trusts it:
-
-- the answer from several edge locations and client profiles, with cloaking detection when they differ
-- TLS certificate-transparency freshness, DNS, SPF and DMARC posture, and the hosting network
-- a per-target Merkle chain that flags any posture change since the last observation
-
-Each observation is sealed in an Ed25519 `oen-receipt/1` receipt you can check offline against
-https://edge.caelaralabs.com/.well-known/jwks.json. No page content is kept.
-
-## What is in the package
-
-| File | Purpose |
+| Part | What it is |
 |---|---|
-| `SKILL.md` | What the agent reads: the rules and each guardrail, with request examples |
-| `mcp.json` | The MCP server definitions (local stdio server, firewall server, optional remote and intelligence servers) |
-| `scripts/setup.mjs` | Zero-dependency setup: key, secure storage, server registration |
-| `scripts/verify.mjs` | Zero-dependency offline verifier for receipts, header receipts and Execution Passports (`--self-test` included) |
-| `examples/clearinghouse-loop.mjs` | Reference loop: delegate a capped sub-key, run work (sandbox, OSINT or an optional proof-gated bounty claim), verify the receipt offline. Dry run unless `--live` |
-| `glama.json` | Glama listing metadata |
-| `registry/server.json` | MCP Registry entry for `com.caelaralabs/mcp` (npm stdio and Streamable HTTP) |
-| `registry/smithery.yaml` | Smithery listing: start command and connection settings |
+| MCP server `open-edge` | `npx -y @caelaralabs/open-edge-mcp@1.3.1` |
+| MCP server `caelara-shield` | `npx -y @caelaralabs/shield-mcp@1.7.4` |
+| `/open-edge-network:screen` | Screen text, a file or a link |
+| `/open-edge-network:resolve-name` | Look up a `name.oen` handle |
+| `/open-edge-network:sandbox` | Run JavaScript in the sandbox, not on your machine |
+| `/open-edge-network:verify-receipt` | Verify a receipt offline |
 
-## Verify anything offline
+## Before you install: the wallet and trial key
+
+- **A wallet is made on first start.** The `open-edge` server writes one Base key and one Solana key to `~/.oen/wallet.json` on
+  your machine. They are never sent anywhere. It starts empty, and an empty wallet pays nothing.
+- **If you fund it, calls are paid from it** in USDC on Base, up to 1.00 dollar a day unless you change `CAELARA_MAX_SPEND`.
+- **To turn it off,** set `OEN_NO_WALLET=1` before you start your agent.
+- **The screening server sets up a trial key** on first use and keeps it in `~/.caelaralabs/credentials.json`. Set
+  `CAELARA_NO_AUTO_TRIAL=1` to prevent that, or `CAELARA_KEY` to use your own.
+
+No key is stored in this repository.
+
+## Verify a receipt right now
 
 ```bash
-node scripts/verify.mjs --self-test
-node scripts/verify.mjs --receipt <compact JWS>
-node scripts/verify.mjs --passport passport.json --jwks-file jwks.json
+git clone https://github.com/caelara-labs/open-edge-network-skill && cd open-edge-network-skill
+node scripts/oen-verify.mjs
 ```
 
-Download https://edge.caelaralabs.com/.well-known/jwks.json once and pass `--jwks-file` to verify with no
-network at all.
+It checks a real signed receipt against the key set in `scripts/keys/`, with no dependencies and no network. Pass your own
+receipt as an argument, or `--live` to use the key set published at https://edge.caelaralabs.com/.well-known/jwks.json.
 
-## Keys and privacy
+## Limits
 
-- The key lives in `~/.caelaralabs/credentials.json` with owner-only permissions. It is never printed and never written into OpenClaw's config or this folder.
-- To use a key you already have, set `CAELARA_KEY` before running setup.
-- Policy checks and approvals take a SHA-256 digest of the action, not the action itself. Receipts hold digests and verdicts, never request text.
-- Signing keys: https://edge.caelaralabs.com/.well-known/jwks.json
+- Screening is heuristic and will miss some attacks. Keep a person in the loop for anything that cannot be undone.
+- A `.oen` name is resolved by Open Edge Network. It is not a public DNS name.
+- Payments are signed on Base. The Solana key proves an address and receives; it does not pay for calls.
 
-## Links
+## Related
 
-- Open Edge Network: https://edge.caelaralabs.com
-- Caelara Labs: https://caelaralabs.com
+- MCP servers: https://github.com/caelara-labs/mcp
+- Receipt and discovery verification: https://github.com/caelara-labs/oen-verify
+- Open specification: https://github.com/caelara-labs/open-edge-spec
 
-Powered by Caelara Labs.
+## Test
+
+```bash
+node --test test/*.test.mjs
+```
+
+MIT. Caelara Labs · https://caelaralabs.com · ops@caelaralabs.com · [Security policy](SECURITY.md)

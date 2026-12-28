@@ -1,0 +1,23 @@
+{
+  "name": "open-edge-network",
+  "version": "2.0.0",
+  "description": "Screen prompts, links and content before an agent acts on them, resolve name.oen handles, set up a local non-custodial wallet, and verify Ed25519 receipts offline. Software that decides and proves, never custody.",
+  "author": {
+    "name": "Caelara Labs",
+    "email": "ops@caelaralabs.com",
+    "url": "https://caelaralabs.com"
+  },
+  "homepage": "https://edge.caelaralabs.com",
+  "repository": "https://github.com/caelara-labs/open-edge-network-skill",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "agent-skills",
+    "security",
+    "prompt-injection",
+    "firewall",
+    "receipts",
+    "ed25519",
+    "x402"
+  ]
+}

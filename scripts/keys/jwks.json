@@ -1,0 +1,37 @@
+{
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "Y_nQjN3qiv_mfk0VLRpKvwVFMeVPkf2dY6AwQNqH9WU",
+      "kid": "oen-e507b0f5aef381b9",
+      "use": "sig",
+      "alg": "EdDSA",
+      "not_before": "2026-11-18T00:00:00Z",
+      "not_after": null,
+      "revoked": false
+    },
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "7vY4Sxc6UoHbHCF5MFCjoPEZLpgEOPT3ZJfYJGvrhKU",
+      "kid": "oen-c5aa10e32795c46f",
+      "use": "sig",
+      "alg": "EdDSA",
+      "not_before": "2026-11-18T00:00:00Z",
+      "not_after": null,
+      "revoked": false
+    },
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "u131zKTLOBbdz2e1X6Eolmj-ki2qKTYCXSlg-Y62ZwI",
+      "kid": "oen-edge-1",
+      "use": "sig",
+      "alg": "EdDSA",
+      "not_before": "2026-11-18T00:00:00Z",
+      "not_after": null,
+      "revoked": false
+    }
+  ]
+}

@@ -3,13 +3,13 @@
     "servers": {
       "open-edge-network": {
         "command": "npx",
-        "args": ["-y", "@caelaralabs/mcp@1.3.4"],
-        "env": { "CAELARA_NO_AUTO_TRIAL": "1" },
+        "args": ["-y", "@caelaralabs/open-edge-mcp@1.3.1"],
         "enabled": true
       },
       "caelara-shield": {
-        "url": "https://shield.caelaralabs.com/mcp",
-        "transport": "streamable-http",
+        "command": "npx",
+        "args": ["-y", "@caelaralabs/shield-mcp@1.7.4"],
+        "env": { "CAELARA_NO_AUTO_TRIAL": "1" },
         "enabled": true
       },
       "open-edge-network-http": {
@@ -19,6 +19,11 @@
       },
       "open-edge-network-web-intel": {
         "url": "https://api.caelaralabs.com/mcp/web-intel?source=runtime_openclaw",
+        "transport": "streamable-http",
+        "enabled": false
+      },
+      "orldo": {
+        "url": "https://orldo.com/mcp",
         "transport": "streamable-http",
         "enabled": false
       }
